@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Job 1: Unit and integration tests
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest -v
+
+  # Job 2: Docker build and smoke test
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t retail-churn-api .
+
+      - name: Run container
+        run: docker run -d -p 8000:8000 --name churn retail-churn-api
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do
+            curl -fs localhost:8000/health && break
+            sleep 1
+          done
+
+          curl -f localhost:8000/health
+
+          curl -f -X POST localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"Recency": 45, "Count_Invoice": 3, "Sum_TotalPrice": 520.5, "Count_Stock": 27, "Mean_TotalPriceSumPerInvoice": 173.5}'
+
+      - name: Debug container
+        if: failure()
+        run: docker logs churn

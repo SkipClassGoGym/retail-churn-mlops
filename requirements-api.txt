@@ -1,0 +1,6 @@
+# Runtime deps for the API image only. Pinned: model.joblib was pickled with these versions.
+scikit-learn==1.9.1
+pandas==3.1.2
+joblib==1.6.0
+fastapi==0.165.1
+uvicorn==0.55.0

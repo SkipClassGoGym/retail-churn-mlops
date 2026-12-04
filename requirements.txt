@@ -1,8 +1,5 @@
-pandas
-scikit-learn
-joblib
+# Dev + training + tests. Runtime (pinned) deps come from requirements-api.txt.
+-r requirements-api.txt
 mlflow
-fastapi
-uvicorn[standard]
 pytest
 httpx
