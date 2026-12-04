@@ -11,7 +11,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -69,6 +69,16 @@ def train(X: pd.DataFrame, y: pd.Series, model_name: str):
     return pipeline, metrics
 
 
+def cross_validate_auc(X: pd.DataFrame, y: pd.Series, model_name: str, n_splits: int = 5) -> dict:
+    """ROC-AUC qua K-fold: trả về {"cv_roc_auc_mean": ..., "cv_roc_auc_std": ...}."""
+    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=RANDOM_STATE)
+    
+    scores = cross_val_score(build_pipeline(model_name), X, y, cv=cv, scoring="roc_auc")
+   
+    return {"cv_roc_auc_mean": round(scores.mean(), 4), "cv_roc_auc_std": round(scores.std(), 4)}
+
+
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -95,6 +105,10 @@ if __name__ == "__main__":
 
         mlflow.log_params(pipeline.named_steps['clf'].get_params())
         mlflow.log_metrics(metrics)
+
+        cv_metrics = cross_validate_auc(X, y, args.model)
+        print(f"[{args.model}] CV ROC-AUC: {cv_metrics['cv_roc_auc_mean']} ± {cv_metrics['cv_roc_auc_std']}")
+        mlflow.log_metrics(cv_metrics)
         mlflow.sklearn.log_model(sk_model = pipeline,
                                  name=args.model,
                                  skops_trusted_types=(["sklearn.tree._tree.Tree"]
