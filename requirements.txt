@@ -1,0 +1,8 @@
+pandas
+scikit-learn
+joblib
+mlflow
+fastapi
+uvicorn[standard]
+pytest
+httpx
