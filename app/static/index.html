@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail Churn Predictor</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1c2330; --muted: #5d6779; --border: #dde1e8;
+    --accent: #2f5bd3; --accent-text: #ffffff; --focus: #2f5bd3;
+    --low: #1e7f4f; --low-bg: #e6f4ec; --mid: #9a6200; --mid-bg: #fdf3e1; --high: #b42318; --high-bg: #fdecea;
+    --track: #e9ecf1; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e7eaf0; --muted: #9aa3b2; --border: #2c3340;
+      --accent: #7d9bff; --accent-text: #0e1320; --focus: #7d9bff;
+      --low: #5fd39a; --low-bg: #16301f; --mid: #f2b552; --mid-bg: #33280f; --high: #ff8a80; --high-bg: #3a1a18;
+      --track: #2a303c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  .status { font-size: .85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--low); } .dot.bad { background: var(--high); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+  h2 { font-size: 1rem; margin: 0 0 14px; }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip {
+    border: 1px solid var(--border); background: transparent; color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); }
+
+  .field { margin-bottom: 14px; }
+  label { display: block; font-weight: 600; font-size: .9rem; }
+  .hint { color: var(--muted); font-size: .8rem; margin: 2px 0 6px; }
+  input {
+    width: 100%; padding: 9px 11px; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  input[readonly] { color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--high); }
+  .err { color: var(--high); font-size: .8rem; margin-top: 4px; min-height: 0; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .submit {
+    width: 100%; margin-top: 6px; padding: 11px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
+  }
+  .submit:disabled { opacity: .6; cursor: progress; }
+
+  .empty { color: var(--muted); }
+  .prob { font-size: 3rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .prob small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+  .badge { display: inline-block; margin: 12px 0 16px; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: .85rem; }
+  .low  { color: var(--low);  background: var(--low-bg); }
+  .mid  { color: var(--mid);  background: var(--mid-bg); }
+  .high { color: var(--high); background: var(--high-bg); }
+
+  .meter { position: relative; height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .4s ease; }
+  .meter-fill.low { background: var(--low); } .meter-fill.mid { background: var(--mid); } .meter-fill.high { background: var(--high); }
+  .scale { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); margin-top: 6px; }
+  .threshold { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--text); opacity: .7; }
+
+  .action { margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--border); background: var(--bg); border-radius: 0 8px 8px 0; }
+  .action strong { display: block; margin-bottom: 2px; }
+  .note { color: var(--muted); font-size: .8rem; margin-top: 18px; }
+  .api-error { color: var(--high); }
+  @media (prefers-reduced-motion: reduce) { .meter-fill { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Retail Churn Predictor</h1>
+      <p class="sub">Will this customer buy again in the next 90 days?</p>
+    </div>
+    <span class="status" id="status"><span class="dot" id="dot"></span><span id="status-text">Checking API…</span></span>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="in-title">
+      <h2 id="in-title">Customer behaviour (before cutoff)</h2>
+
+      <div class="presets" role="group" aria-label="Example customers">
+        <button type="button" class="chip" data-preset="loyal">Loyal regular</button>
+        <button type="button" class="chip" data-preset="occasional">Occasional buyer</button>
+        <button type="button" class="chip" data-preset="lapsed">Lapsed one-timer</button>
+      </div>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="Recency">Recency</label>
+          <p class="hint" id="Recency-hint">Days since last purchase (≥ 0)</p>
+          <input id="Recency" name="Recency" type="number" min="0" step="1" required aria-describedby="Recency-hint Recency-err">
+          <div class="err" id="Recency-err" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="Count_Invoice">Invoices</label>
+          <p class="hint" id="Count_Invoice-hint">Number of purchase orders (≥ 1)</p>
+          <input id="Count_Invoice" name="Count_Invoice" type="number" min="1" step="1" required aria-describedby="Count_Invoice-hint Count_Invoice-err">
+          <div class="err" id="Count_Invoice-err" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="Sum_TotalPrice">Net spend (£)</label>
+          <p class="hint" id="Sum_TotalPrice-hint">Purchases minus cancellations (&gt; 0)</p>
+          <input id="Sum_TotalPrice" name="Sum_TotalPrice" type="number" min="0.01" step="0.01" required aria-describedby="Sum_TotalPrice-hint Sum_TotalPrice-err">
+          <div class="err" id="Sum_TotalPrice-err" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="Count_Stock">Distinct products</label>
+          <p class="hint" id="Count_Stock-hint">Different products bought (≥ 1)</p>
+          <input id="Count_Stock" name="Count_Stock" type="number" min="1" step="1" required aria-describedby="Count_Stock-hint Count_Stock-err">
+          <div class="err" id="Count_Stock-err" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="Mean_TotalPriceSumPerInvoice">Avg spend per invoice (£)</label>
+          <p class="hint" id="Mean-hint">Calculated: net spend ÷ invoices</p>
+          <input id="Mean_TotalPriceSumPerInvoice" name="Mean_TotalPriceSumPerInvoice" type="number" readonly tabindex="-1" aria-describedby="Mean-hint">
+        </div>
+        <button class="submit" id="submit" type="submit">Predict churn</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="out-title">
+      <h2 id="out-title">Prediction</h2>
+      <div id="result" aria-live="polite">
+        <p class="empty">Fill in the form or pick an example customer, then press <strong>Predict churn</strong>.</p>
+      </div>
+      <p class="note">Model: Logistic Regression · ROC-AUC 0.719 on held-out customers · churn if probability ≥ 0.5</p>
+    </section>
+  </div>
+</main>
+
+<script>
+  const FIELDS = ["Recency", "Count_Invoice", "Sum_TotalPrice", "Count_Stock"];
+  const PRESETS = {
+    loyal:      { Recency: 5,   Count_Invoice: 25, Sum_TotalPrice: 8000,  Count_Stock: 150 },
+    occasional: { Recency: 45,  Count_Invoice: 3,  Sum_TotalPrice: 520.5, Count_Stock: 27 },
+    lapsed:     { Recency: 200, Count_Invoice: 1,  Sum_TotalPrice: 150,   Count_Stock: 10 },
+  };
+  const THRESHOLD = 0.5;
+  const $ = (id) => document.getElementById(id);
+  const form = $("form"), meanInput = $("Mean_TotalPriceSumPerInvoice");
+
+  function updateMean() {
+    const sum = parseFloat($("Sum_TotalPrice").value), n = parseInt($("Count_Invoice").value, 10);
+    meanInput.value = sum > 0 && n >= 1 ? (sum / n).toFixed(2) : "";
+  }
+
+  function fill(values) {
+    for (const k of FIELDS) $(k).value = values[k];
+    updateMean();
+    clearErrors();
+  }
+
+  function clearErrors() {
+    for (const k of FIELDS) { $(k + "-err").textContent = ""; $(k).removeAttribute("aria-invalid"); }
+  }
+
+  function showError(field, msg) {
+    if (!$(field + "-err")) return false;
+    $(field + "-err").textContent = msg;
+    $(field).setAttribute("aria-invalid", "true");
+    return true;
+  }
+
+  function riskLevel(p) {
+    if (p >= THRESHOLD) return { cls: "high", label: "High risk: likely to churn",
+      action: "Retention offer", detail: "Reach out now: personal discount or win-back email." };
+    if (p >= 0.3) return { cls: "mid", label: "Medium risk",
+      action: "Nurture", detail: "Add to a re-engagement campaign and watch for the next order." };
+    return { cls: "low", label: "Low risk: likely to return",
+      action: "No action needed", detail: "Keep in the regular newsletter; no discount required." };
+  }
+
+  function render(p) {
+    const r = riskLevel(p), pct = (p * 100).toFixed(1);
+    $("result").innerHTML = `
+      <div class="prob">${pct}<small>% churn probability</small></div>
+      <span class="badge ${r.cls}">${r.label}</span>
+      <div class="meter" role="img" aria-label="Churn probability ${pct} percent, threshold 50 percent">
+        <span class="meter-fill ${r.cls}" style="width:${pct}%"></span>
+        <span class="threshold" title="Decision threshold 0.5"></span>
+      </div>
+      <div class="scale"><span>0%</span><span>threshold 50%</span><span>100%</span></div>
+      <div class="action"><strong>${r.action}</strong>${r.detail}</div>`;
+  }
+
+  function showApiError(msg) {
+    const p = document.createElement("p");
+    p.className = "api-error";
+    p.textContent = msg;
+    $("result").replaceChildren(p);
+  }
+
+  async function checkHealth() {
+    try {
+      const res = await fetch("/health");
+      const data = await res.json();
+      const ok = res.ok && data.model_loaded;
+      $("dot").className = "dot " + (ok ? "ok" : "bad");
+      $("status-text").textContent = ok ? "API online · model loaded" : "API online · model NOT loaded";
+    } catch {
+      $("dot").className = "dot bad";
+      $("status-text").textContent = "API offline";
+    }
+  }
+
+  form.addEventListener("input", updateMean);
+  document.querySelectorAll("[data-preset]").forEach((b) =>
+    b.addEventListener("click", () => fill(PRESETS[b.dataset.preset])));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErrors();
+    updateMean();
+    const body = {};
+    for (const k of FIELDS) body[k] = $(k).value === "" ? null : Number($(k).value);
+    body.Mean_TotalPriceSumPerInvoice = meanInput.value === "" ? null : Number(meanInput.value);
+
+    const btn = $("submit");
+    btn.disabled = true; btn.textContent = "Predicting…";
+    try {
+      const res = await fetch("/predict", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.ok) return render(data.churn_probability);
+      if (res.status === 422 && Array.isArray(data.detail)) {
+        // Pydantic errors: loc = ["body", "<field>"]
+        const shown = data.detail.map((d) => showError(d.loc[d.loc.length - 1], d.msg)).some(Boolean);
+        if (!shown) showApiError("Please check the inputs.");
+        return;
+      }
+      showApiError(`API error ${res.status}: ${data.detail ?? "unknown"}`);
+    } catch {
+      showApiError("Cannot reach the API. Is the server running?");
+    } finally {
+      btn.disabled = false; btn.textContent = "Predict churn";
+    }
+  });
+
+  fill(PRESETS.occasional);
+  checkHealth();
+  form.requestSubmit();  // show an example result on first load
+</script>
+</body>
+</html>

@@ -89,6 +89,16 @@ def test_predict_model_not_loaded(monkeypatch):
     assert response.status_code == 503    
 
 
+# ---------- UI ----------
+
+def test_ui_served(client):
+    """GET / -> 200, trả về trang HTML."""
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "Retail Churn Predictor" in response.text
+
+
 # ---------- contract ----------
 
 def test_schema_matches_features():

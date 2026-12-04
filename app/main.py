@@ -9,12 +9,14 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from dataset import FEATURES
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = ROOT / "models" / "model.joblib"
+UI_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 THRESHOLD = 0.5
 
 ml_models = {}
@@ -42,6 +44,11 @@ class CustomerFeatures(BaseModel):
 class PredictionOut(BaseModel):
     churn_probability: float
     churn: bool
+
+
+@app.get("/", include_in_schema=False)
+def ui():
+    return FileResponse(UI_PATH)
 
 
 @app.get("/health")

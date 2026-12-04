@@ -1,0 +1,14 @@
+# Render Blueprint: deploys the Docker image as a free web service.
+services:
+  - type: web
+    name: retail-churn-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    # Deploy only after GitHub Actions CI passes on main (CI gates CD).
+    autoDeployTrigger: checksPass
+    envVars:
+      # Render routes traffic to $PORT; uvicorn in the Dockerfile listens on 8000.
+      - key: PORT
+        value: "8000"
